@@ -3,9 +3,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 
-// کلید ذخیره‌سازی تنظیمات نسخه 2.6.4؛ تنظیمات نسخه‌های قبلی نیز بازیابی می‌شوند.
-const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_6_4:'+location.pathname;
+// کلید ذخیره‌سازی تنظیمات نسخه 2.6.5؛ تنظیمات نسخه‌های قبلی نیز بازیابی می‌شوند.
+const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_6_5:'+location.pathname;
 const PREV_SETTINGS_KEYS=[
+  'nursingPerformanceSettings_v2_6_4:'+location.pathname,
   'nursingPerformanceSettings_v2_6_3:'+location.pathname,
   'nursingPerformanceSettings_v2_6_2:'+location.pathname,
   'nursingPerformanceSettings_v2_6_1:'+location.pathname,
@@ -317,7 +318,7 @@ function readTableFromXml(xmlText){
       const values=cellValues(rows[i]);
       const get=(key)=>Number.isInteger(indexMap[key])&&indexMap[key]>=0?(values[indexMap[key]]??''):'';
       const amountText=get('amount');
-      const group=get('group');
+      const group=canonicalCareGroupLabel(get('group'));
       const shift=get('shift')||'صبح';
       const department=get('department');
       const rawNurse=get('nurse');
@@ -637,7 +638,18 @@ async function processFolder(){
 $('calculate').addEventListener('click',async()=>{if(!selectedFiles.length)return;$('calculate').disabled=true;try{await processFolder()}catch(e){$('folderStatus').className='status err';$('folderStatus').textContent='خطا هنگام پردازش: '+e.message}finally{$('calculate').disabled=false}});
 
 function fmt(n){if(n===null||n===undefined||!Number.isFinite(n))return '—';return n.toLocaleString('en-US',{maximumFractionDigits:4})}
-function careGroupNumber(group){const m=norm(group).match(/گروه\s*مراقبتی\s*([0-9۰-۹٠-٩]+)/);return m?num(m[1]):null}
+// عنوان «بیمار سطح N» در خروجی جدید سامانه معادل «گروه مراقبتی N» است.
+// نگاشت برای هر شش گروه اعمال می‌شود تا هم امتیاز و هم ضریب شیفت درست محاسبه شود.
+function canonicalCareGroupLabel(group){
+  const value=norm(group);
+  const m=value.match(/(?:بیمار|بيمار)\s*سطح\s*([0-9۰-۹٠-٩]+)/);
+  return m?'گروه مراقبتی '+num(m[1]):String(group??'').trim();
+}
+function careGroupNumber(group){
+  const value=canonicalCareGroupLabel(group);
+  const m=norm(value).match(/گروه\s*مراقبتی\s*([0-9۰-۹٠-٩]+)/);
+  return m?num(m[1]):null;
+}
 
 function getShiftFactor(group,shift,dept){
   const sh=norm(shift), g=careGroupNumber(group);
