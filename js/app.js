@@ -3,9 +3,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 
-// کلید ذخیره‌سازی تنظیمات نسخه 2.6.3؛ تنظیمات نسخه‌های قبلی نیز بازیابی می‌شوند.
-const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_6_3:'+location.pathname;
+// کلید ذخیره‌سازی تنظیمات نسخه 2.6.4؛ تنظیمات نسخه‌های قبلی نیز بازیابی می‌شوند.
+const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_6_4:'+location.pathname;
 const PREV_SETTINGS_KEYS=[
+  'nursingPerformanceSettings_v2_6_3:'+location.pathname,
   'nursingPerformanceSettings_v2_6_2:'+location.pathname,
   'nursingPerformanceSettings_v2_6_1:'+location.pathname,
   'nursingPerformanceSettings_v2_6:'+location.pathname,
@@ -237,76 +238,98 @@ function readTableFromXml(xmlText){
   try{
     const parser=new DOMParser();
     const doc=parser.parseFromString(xmlText,'application/xml');
-    if(doc.querySelector('parsererror'))return null;
+    if(doc.getElementsByTagName('parsererror').length)return null;
     const root=doc.documentElement;
     if(!root)return null;
-    let rows=[...root.children];
+
+    // پیدا کردن مجموعه ردیف‌ها؛ هم XMLهای ساده و هم XMLهای دارای لایه‌های واسط.
+    const groups=[];
+    const visit=(parent)=>{
+      const children=[...parent.children];
+      const byTag=new Map();
+      for(const child of children){
+        if(!child.children.length)continue;
+        const key=child.localName||child.tagName;
+        if(!byTag.has(key))byTag.set(key,[]);
+        byTag.get(key).push(child);
+      }
+      for(const list of byTag.values()){
+        if(list.length)groups.push(list);
+      }
+      children.forEach(visit);
+    };
+    visit(root);
+    let rows=groups.sort((a,b)=>b.length-a.length)[0]||[];
+    if(!rows.length&&root.children.length)rows=[...root.children];
     if(!rows.length)return null;
-    let firstRow=rows[0];
-    let colTags=[...firstRow.children];
-    let headerMap={};
-    let isHeaderRow=false;
-    for(const el of colTags){
-      const val=normHeader(parseCell(el));
-      if(val.includes('مقدار')||val.includes('گروهعملکرد')||val==='شیفت'||val.includes('نوعشیفت')){
-        isHeaderRow=true;
-        break;
+
+    const cellValues=(row)=>[...row.children].map(parseCell);
+    const firstCells=cellValues(rows[0]);
+    const firstTags=[...rows[0].children];
+    const headers=firstCells.map(normHeader);
+
+    const hasHeader=(aliases)=>headers.some(h=>aliases.some(a=>h===a||h.includes(a)));
+    const headerLike=
+      hasHeader(['نامبیمار','شماره‌مراجعه','شمارهپرونده','عنوانعملکرد','شرحعملکرد','پرسنل','نامپرسنل','تعداددقیقه','مقداردقیقه']) ||
+      (hasHeader(['بخش'])&&hasHeader(['پرسنل'])&&hasHeader(['تعداد']));
+
+    const aliases={
+      amount:['تعداددقیقه','مقداردقیقه','تعداد','مقدار','دقیقه','تعدادعملکرد'],
+      group:['گروهعملکرد','عنوانعملکرد','شرحعملکرد','نوععملکرد','عملکرد'],
+      shift:['شیفت','نوعشیفت'],
+      department:['بخش','بخشواحد','نامبخش','واحد'],
+      nurse:['پرسنل','نامپرسنل','نامپرستار','پرستار','ارائهدهندهخدمت'],
+      row:['ردیف','شمارهردیف']
+    };
+    const indexMap={};
+    if(headerLike){
+      for(const [key,names] of Object.entries(aliases)){
+        indexMap[key]=headers.findIndex(h=>names.some(a=>h===a||h.includes(a)));
       }
-    }
-    let startIndex=0;
-    if(isHeaderRow){
-      for(const el of colTags){
-        const val=normHeader(parseCell(el));
-        const tag=el.tagName;
-        if(val.includes('مقداردقیقه')||val==='مقدار'||val.includes('تعداد')) headerMap.amount=tag;
-        else if(val.includes('گروهعملکرد')) headerMap.group=tag;
-        else if(val.includes('عنوانعملکرد')||val.includes('شرحعملکرد')) headerMap.title=tag;
-        else if(val==='شیفت'||val.includes('نوعشیفت')) headerMap.shift=tag;
-        else if(val==='بخش'||val.includes('بخشواحد')||val.includes('نامبخش')) headerMap.department=tag;
-        else if(val==='پرسنل'||val.includes('نامپرسنل')||val.includes('پرستار')) headerMap.nurse=tag;
-        else if(val==='ردیف'||val==='شمارهردیف') headerMap.row=tag;
-      }
-      startIndex=1;
     }else{
-      for(const el of colTags){
-        const tag=el.tagName;
-        const normTag=normHeader(tag);
-        if(normTag.includes('مقداردقیقه')||normTag==='مقدار'||normTag.includes('تعداد')) headerMap.amount=tag;
-        else if(normTag.includes('گروهعملکرد')) headerMap.group=tag;
-        else if(normTag.includes('عنوانعملکرد')||normTag.includes('شرحعملکرد')) headerMap.title=tag;
-        else if(normTag==='شیفت'||normTag.includes('نوعشیفت')) headerMap.shift=tag;
-        else if(normTag==='بخش'||normTag.includes('بخشواحد')||normTag.includes('نامبخش')) headerMap.department=tag;
-        else if(normTag==='پرسنل'||normTag.includes('نامپرسنل')||normTag.includes('پرستار')) headerMap.nurse=tag;
-        else if(normTag==='ردیف'||normTag==='شمارهردیف') headerMap.row=tag;
+      // پشتیبانی از XMLهایی که نام تگ‌ها معنایی است.
+      for(const el of firstTags){
+        const tag=normHeader(el.localName||el.tagName);
+        for(const [key,names] of Object.entries(aliases)){
+          if(indexMap[key]===undefined && names.some(a=>tag===a||tag.includes(a))){
+            indexMap[key]=firstTags.indexOf(el);
+          }
+        }
+      }
+      // ساختار خروجی سامانه: col_0 ... col_6؛ ترتیب ستون‌ها از ردیف عنوان شناخته می‌شود.
+      const genericColumns=firstTags.length>=7&&firstTags.every((el,i)=>new RegExp('^col_'+i+'$','i').test(el.localName||el.tagName));
+      if(genericColumns){
+        Object.assign(indexMap,{department:2,group:3,nurse:5,amount:6});
       }
     }
-    if(!headerMap.amount||(!headerMap.group&&!headerMap.title)) return null;
-    let result=[];
+
+    // در ساختارهای دارای عنوان ستون، ستون عنوان عملکرد به‌عنوان گروه عملکرد استفاده می‌شود.
+    if(indexMap.group===undefined||indexMap.group<0){
+      if(indexMap.title!==undefined)indexMap.group=indexMap.title;
+    }
+    const amountIndex=indexMap.amount;
+    const groupIndex=indexMap.group;
+    if(amountIndex===undefined||amountIndex<0||groupIndex===undefined||groupIndex<0)return null;
+
+    const startIndex=headerLike?1:0;
+    const result=[];
     for(let i=startIndex;i<rows.length;i++){
-      const rowEl=rows[i];
-      const getVal=(tag)=>{
-        if(!tag)return '';
-        const child=rowEl.getElementsByTagName(tag)[0];
-        return child?parseCell(child):'';
-      };
-      const amountText=getVal(headerMap.amount);
-      let group=getVal(headerMap.group);
-      if(!group&&headerMap.title) group=getVal(headerMap.title);
+      const values=cellValues(rows[i]);
+      const get=(key)=>Number.isInteger(indexMap[key])&&indexMap[key]>=0?(values[indexMap[key]]??''):'';
+      const amountText=get('amount');
+      const group=get('group');
+      const shift=get('shift')||'صبح';
+      const department=get('department');
+      const rawNurse=get('nurse');
+      const rowValue=get('row');
 
-      const shift=headerMap.shift?getVal(headerMap.shift):'صبح';
-      const department=getVal(headerMap.department);
-      const rawNurse=getVal(headerMap.nurse);
-      const rowVal=getVal(headerMap.row);
-
-      if(!group&&!shift&&!amountText)continue;
-      let amount=num(amountText);
-      if(!group&&!shift)continue;
+      if(!amountText&&!group&&!rawNurse)continue;
       result.push({
-        amount,
+        amount:num(amountText),
         group,
-        shift:shift||'صبح',
+        shift,
         department,
-        sourceRow:rowVal?rowVal:String(i+1),
+        sourceRow:rowValue||String(i+1),
         rawNurse,
         sourceSheet:'XML'
       });
