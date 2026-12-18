@@ -3,9 +3,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 
-// کلید نسخه 2.7.0؛ تنظیمات نسخه‌های قبلی از مسیر Migration بازیابی می‌شوند.
-const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_7_0:'+location.pathname;
+// کلید نسخه 2.7.1؛ تنظیمات نسخه‌های قبلی از مسیر Migration بازیابی می‌شوند.
+const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_7_1:'+location.pathname;
 const PREV_SETTINGS_KEYS=[
+  'nursingPerformanceSettings_v2_7_0:'+location.pathname,
   'nursingPerformanceSettings_v2_6_3:'+location.pathname,
   'nursingPerformanceSettings_v2_6_2:'+location.pathname,
   'nursingPerformanceSettings_v2_6_1:'+location.pathname,
@@ -49,9 +50,14 @@ function loadSavedSettings(){
     }
   }catch(e){}
   if(!validSettings(v))v=readEmbeddedSettings();
-  if(!v)return {scores:scoreDefaults,shifts:shiftDefaults,enableFinancial:false,rialFactor:0,defaultQuality:1.0,attendanceFactors:{},nightBonusOffDepts:[]};
+  if(!v)return {scores:scoreDefaults.map(x=>({...x})),shifts:shiftDefaults,enableFinancial:false,rialFactor:0,defaultQuality:1.0,attendanceFactors:{},nightBonusOffDepts:[],inferMissingGroup:true,repair:{added:[],repaired:[]}};
+  // تنظیمات قدیمی ممکن است امتیاز «تعداد بیمار تریاژ شده» یا «تریاژ سطح N» را نداشته باشند؛ با پیش‌فرض‌ها ادغام می‌شود
+  const merged=NursingData.mergeScores(v.scores);
   return {
     ...v,
+    scores:merged.scores,
+    repair:{added:merged.added,repaired:merged.repaired},
+    inferMissingGroup:typeof v.inferMissingGroup==='boolean'?v.inferMissingGroup:true,
     enableFinancial:typeof v.enableFinancial==='boolean'?v.enableFinancial:false,
     rialFactor:Number(v.rialFactor)||0,
     defaultQuality:Number(v.defaultQuality)||1.0,
@@ -60,6 +66,7 @@ function loadSavedSettings(){
   };
 }
 
+const NO_PERSONNEL_LABEL='بدون نام پرسنل';
 let selectedFiles=[],allRows=[],fileIssues=[],hasCalculated=false;
 let fileImportStats=[];
 const excludedNurses=new Set();
@@ -122,12 +129,9 @@ function parse2DArray(rows, sourceSheet=''){
         
         const amountText=vals[idxAmount]??'';
         
-        let group='';
-        if(idxGroup>=0 && vals[idxGroup]!==undefined && vals[idxGroup]!==''){
-          group=vals[idxGroup];
-        }else if(idxTitle>=0 && vals[idxTitle]!==undefined && vals[idxTitle]!==''){
-          group=vals[idxTitle];
-        }
+        const rawGroup=idxGroup>=0?String(vals[idxGroup]??'').trim():'';
+        const title=idxTitle>=0?String(vals[idxTitle]??'').trim():'';
+        const group=rawGroup||title;
 
         const shift=idxShift>=0?vals[idxShift]:'صبح';
         const rawNurse=idxNurse>=0?vals[idxNurse]:'';
@@ -146,6 +150,12 @@ function parse2DArray(rows, sourceSheet=''){
         result.push({
           amount,
           group,
+          rawGroup,
+          title,
+          hasGroupColumn:idxGroup>=0,
+          hasPersonnelColumn:idxNurse>=0,
+          hasShiftColumn:idxShift>=0,
+          shiftDefaulted:idxShift<0||!vals[idxShift],
           shift:shift||'صبح',
           department,
           sourceRow:rowNumber,
@@ -196,14 +206,16 @@ function readTableFromXml(xmlText){
   try{
     const parsed=NursingImport.parseXml(xmlText);
     const rs=parsed.records;
+    window.lastXmlParseError=null;
     window.lastXmlParseReport={format:parsed.format,totalRows:parsed.totalRows,dataRows:parsed.dataRows,missingPersonnel:rs.filter(x=>!x.personnelName).length,missingQuantity:rs.filter(x=>x.quantity===null).length,missingGroup:rs.filter(x=>!x.performanceGroup).length,withShift:rs.filter(x=>x.hasShiftColumn&&x.shift).length,defaultShift:rs.filter(x=>!x.hasShiftColumn||!x.shift).length,careGroups:rs.reduce((o,x)=>{const c=NursingAliases.canonicalizeCareGroup(x.performanceGroup);if(c)o[c]=(o[c]||0)+1;return o;},{})};
     return rs.map(r=>({
-      amount:r.quantity,group:r.performanceGroup,shift:r.shift||'صبح',department:r.department,
+      amount:r.quantity,group:r.performanceGroup,rawGroup:r.rawGroup,title:r.title,hasGroupColumn:r.hasGroupColumn,hasPersonnelColumn:r.hasPersonnelColumn,
+      hasShiftColumn:r.hasShiftColumn,shiftDefaulted:r.shiftDefaulted,shift:r.shift||'صبح',department:r.department,
       sourceRow:r.sourceRow,rawNurse:r.personnelName,sourceSheet:r.sourceFormat,
       patientName:r.patientName,visitNumber:r.visitNumber,performanceTitle:r.performanceTitle,
       receiptNumber:r.receiptNumber,sourceFormat:r.sourceFormat
     }));
-  }catch(e){window.lastXmlParseReport=null;return null;}
+  }catch(e){window.lastXmlParseReport=null;window.lastXmlParseError=e&&e.message||String(e);return null;}
 }
 
 function renderEditableRows(tableId,arr,keyField,valField){
@@ -230,6 +242,7 @@ function renderEditableRows(tableId,arr,keyField,valField){
 const savedSettings=loadSavedSettings();
 let scores=savedSettings.scores.map(x=>({name:String(x.name??''),score:x.score===null?null:num(x.score)})),shifts=normalizeShiftSettings(savedSettings.shifts);
 let enableFinancial=savedSettings.enableFinancial;
+let inferMissingGroup=savedSettings.inferMissingGroup!==false;
 let rialFactor=savedSettings.rialFactor;
 let defaultQuality=savedSettings.defaultQuality;
 // بخش‌هایی که ضریب ۱٫۵ شیفت شب برای گروه‌های مراقبتی در آن‌ها اعمال نمی‌شود (کلید = نام نرمال‌شده بخش)
@@ -254,6 +267,7 @@ function persistSettings(){
       enableFinancial,
       rialFactor,
       defaultQuality,
+      inferMissingGroup,
       attendanceFactors:attObj,
       nightBonusOffDepts:[...nightBonusOffDepts.values()]
     }));
@@ -268,6 +282,14 @@ renderSettings();
 renderIndirect();
 renderNightDeptSettings();
 persistSettings();
+{
+  const rp=savedSettings.repair||{added:[],repaired:[]};
+  const n=rp.added.length+rp.repaired.length;
+  const st=$('settingsStatus');
+  if(n&&st)st.textContent=`تنظیمات قدیمی بازیابی شد: ${n} امتیاز پیش‌فرض (${[...rp.added,...rp.repaired].join('، ')}) به جدول امتیازها اضافه/اصلاح شد.`;
+}
+const inferToggle=$('inferGroupToggle');
+if(inferToggle){inferToggle.checked=inferMissingGroup;inferToggle.addEventListener('change',()=>{inferMissingGroup=inferToggle.checked;persistSettings();});}
 
 $('enableFinancial').checked=enableFinancial;
 $('rialFactorInput').value=rialFactor?rialFactor.toLocaleString('en-US'):'';
@@ -398,7 +420,7 @@ $('fileInput').addEventListener('change',e=>{if(e.target.files&&e.target.files.l
 $('addGroup').addEventListener('click',()=>{scores.push({name:'گروه جدید',score:0});renderSettings();persistSettings()});$('addShift').addEventListener('click',()=>{shifts.push({name:'شیفت جدید',factor:1});renderSettings();persistSettings()});
 
 async function processFolder(){
-  fileIssues=[];allRows=[];excludedNurses.clear();
+  fileIssues=[];allRows=[];fileImportStats=[];excludedNurses.clear();
   selectedDepartments.clear();
   const files=selectedFiles;const map=fileMap(files);const books=files.filter(isCandidateDataFile);let totalBooks=0,emptyBooks=0;
   for(let bi=0;bi<books.length;bi++){
@@ -432,7 +454,7 @@ async function processFolder(){
     }
     else if(/\.csv$/i.test(f.name)){
       try{
-        const txt=await f.text();
+        const txt=await NursingFileReader.readText(f);
         const res=readTableFromCsv(txt);
         if(res&&res.length){
           parsed=res;
@@ -444,7 +466,7 @@ async function processFolder(){
     }
     else{
       let content='';
-      try{content=await f.text()}catch(e){fileIssues.push(`خواندن فایل ${f.name} ناموفق بود: ${e.message}`);continue}
+      try{content=await NursingFileReader.readText(f)}catch(e){fileIssues.push(`خواندن فایل ${f.name} ناموفق بود: ${e.message}`);continue}
       displayName=getWorkbookDisplayName(content,f);
 
       if(/\.xml$/i.test(f.name)||content.trim().startsWith('<?xml')||content.includes('<DocumentElement>')){
@@ -460,29 +482,51 @@ async function processFolder(){
           if(cf&&/\.htm(l)?$/i.test(cf.name)&&!candidates.includes(cf))candidates.push(cf)
         }
         if(!candidates.length){const stem=f.name.replace(/\.xls$/i,'');const prefix=normPath(stem+'_files/');candidates=files.filter(x=>/\.htm(l)?$/i.test(x.name)&&normPath(relWithoutRoot(x)).includes(prefix))}
-        for(const cf of candidates){try{const t=await cf.text();const rows=readTableFromHtml(t);if(rows&&rows.length){parsed=rows;usedSheet=cf.name;break}}catch(e){}}
+        for(const cf of candidates){try{const t=await NursingFileReader.readText(cf);const rows=readTableFromHtml(t);if(rows&&rows.length){parsed=rows;usedSheet=cf.name;break}}catch(e){}}
         if(!parsed){const fallback=readTableFromHtml(content);if(fallback&&fallback.length){parsed=fallback;usedSheet=f.name}}
       }
     }
 
-    if(!parsed){emptyBooks++;fileIssues.push(`برای «${displayName}» جدول حاوی ستون‌های مقدار و گروه عملکرد یافت نشد.`);continue}
+    if(!parsed){emptyBooks++;fileIssues.push(`برای «${displayName}» جدول حاوی ستون‌های مقدار و گروه عملکرد یافت نشد.`+(window.lastXmlParseError?` (خطای XML: ${window.lastXmlParseError})`:''));continue}
     totalBooks++;let found=0;
+    const fs={inferred:0,dialysis:0,unresolved:0,noGroupCol:false,noShiftCol:false,shiftDefaulted:0,noPersonnel:0};
     for(const r of parsed){
+      // تعیین گروه عملکرد: ستون گروه > عنوان عملکرد > (فقط برای فایل بدون ستون گروه) استنتاج «تعداد بیمار تریاژ شده»
+      const res=NursingDataNormalizer.resolveGroup({rawGroup:r.rawGroup,title:r.title,group:r.group,department:r.department,quantity:r.amount,hasGroupColumn:r.hasGroupColumn},{inferMissingGroup});
+      if(res.method==='inferred-triage-count')fs.inferred++;
+      else if(res.method==='title+dialysis-dept')fs.dialysis++;
+      if(r.hasGroupColumn===false)fs.noGroupCol=true;
+      if(r.hasShiftColumn===false)fs.noShiftCol=true;
+      if(r.shiftDefaulted)fs.shiftDefaulted++;
+      const rawNurse=String(r.rawNurse||'').trim();
+      const missingPersonnel=r.hasPersonnelColumn===true&&!rawNurse;
+      if(missingPersonnel)fs.noPersonnel++;
       const row={
-        nurse:String(r.rawNurse||displayName).trim(),
+        nurse:missingPersonnel?NO_PERSONNEL_LABEL:(rawNurse||displayName),
         amount:r.amount,
-        group:String(r.group||'').trim(),
+        group:String(res.group||'').trim(),
+        groupMethod:res.method,
+        groupInferred:res.inferred,
+        hasGroupColumn:r.hasGroupColumn,
+        missingPersonnel,
         shift:String(r.shift||'صبح').trim(),
         department:String(r.department||'').trim(),
         sourceFile:f.name,
         sourceSheet:usedSheet,
         sourceRow:r.sourceRow
       };
-      applyRowCalculation(row);allRows.push(row);found++
+      applyRowCalculation(row);allRows.push(row);found++;
+      if(!row.group)fs.unresolved++;
     }
+    if(fs.noGroupCol)fileIssues.push(`«${displayName}»: ستون «گروه عملکرد» در فایل وجود ندارد؛ گروه از «عنوان عملکرد» خوانده شد.`+(fs.inferred?` ${fs.inferred.toLocaleString('en-US')} ردیف با عنوان خالی و مقدار ۱ در واحدهای اورژانس/زایشگاه «تعداد بیمار تریاژ شده» فرض شد.`:'')+(fs.unresolved?` ${fs.unresolved.toLocaleString('en-US')} ردیف دیگر بدون عنوان و گروه مانده و بدون امتیاز است؛ برای محاسبه دقیق، خروجی را با ستون «گروه عملکرد» تهیه کنید.`:''));
+    if(fs.dialysis)fileIssues.push(`«${displayName}»: ${fs.dialysis.toLocaleString('en-US')} ردیف با عنوان «هوشبر» در بخش دیالیز به گروه «تعداد قطع يا وصل همودياليز» نگاشت شد.`);
+    if(fs.noShiftCol)fileIssues.push(`«${displayName}»: ستون «شیفت» در فایل وجود ندارد؛ همه ردیف‌ها «صبح» در نظر گرفته شد و ضریب عصر/شب اعمال نشد.`);
+    else if(fs.shiftDefaulted)fileIssues.push(`«${displayName}»: ${fs.shiftDefaulted.toLocaleString('en-US')} ردیف شیفت خالی داشت و «صبح» فرض شد.`);
+    if(fs.noPersonnel)fileIssues.push(`«${displayName}»: ${fs.noPersonnel.toLocaleString('en-US')} ردیف نام پرسنل نداشت و زیر «${NO_PERSONNEL_LABEL}» ثبت و از آمار کنار گذاشته شد.`);
     if(!found)fileIssues.push(`فایل «${displayName}» خوانده شد اما رکورد عملکردی نداشت.`)
   }
 
+  if(allRows.some(r=>r.missingPersonnel))excludedNurses.add(NO_PERSONNEL_LABEL);
   const uniqueDepts=getUniqueDepartments();
   if(uniqueDepts.length===1){
     isAllDepartments=false;
@@ -498,6 +542,7 @@ async function processFolder(){
   let summary=`پردازش با موفقیت تمام شد.\nفایل‌های دارای داده: ${totalBooks}\nفایل‌های خالی/ناخوانا: ${emptyBooks}\nرکوردهای استخراج‌شده: ${allRows.length}`;
   if(fileIssues.length)summary+=`\nموارد قابل بررسی: ${fileIssues.length}`;
   if(fileImportStats.length)summary+='\nگزارش فایل‌های XML: '+fileImportStats.map(x=>`${x.file}: ${x.dataRows} ردیف داده، ${x.missingPersonnel} فاقد پرسنل، ${x.missingQuantity} مقدار نامعتبر، ${x.missingGroup} فاقد گروه، ${x.defaultShift} شیفت پیش‌فرض`).join(' | ');
+  { const inferred=allRows.filter(r=>r.groupInferred).length; if(inferred)summary+=`\nگروه‌های استنتاج‌شده/نگاشت‌شده: ${inferred.toLocaleString('en-US')} ردیف (جزئیات در «موارد نیازمند بررسی»)`; }
   $('folderStatus').className='status '+(allRows.length?'ok':'err');
   $('folderStatus').textContent=summary;
 }
@@ -512,15 +557,21 @@ function getShiftFactor(group,shift,dept){
 }
 
 function applyRowCalculation(row){
-  const canonicalGroup=NursingAliases.canonicalizePerformance(row.group);
+  const r=NursingScoringEngine.resolve(row.group,scores);
+  // نام گروه یکسان‌سازی می‌شود تا «بیمار سطح 3» و «گروه مراقبتی 3» (و املاهای ي/ی و ك/ک) در یک ردیف جمع شوند
+  row.groupRaw=row.group;
+  if(r.canonical)row.group=r.name||r.canonical;
   row.careGroup=careGroupNumber(row.group);
-  row.score=NursingScoringEngine.scoreFor(canonicalGroup,scores);
+  row.score=r.score;
+  row.scoreSource=r.source;
   row.factor=getShiftFactor(row.group,row.shift,row.department);
   row.points=NursingCalculationRules.calculate(row.amount,row.score,row.factor);
   const problems=[];
   if(row.amount===null)problems.push('مقدار نامعتبر');
-  if(row.score===null)problems.push('گروه تعریف‌نشده: '+(row.group||'خالی'));
+  if(!row.group)problems.push(row.hasGroupColumn===false?'گروه عملکرد مشخص نیست (عنوان خالی و فایل ستون گروه ندارد)':'گروه تعریف‌نشده: خالی');
+  else if(row.score===null)problems.push('امتیاز تعریف‌نشده برای گروه: '+row.group);
   if(row.factor===null)problems.push('شیفت تعریف‌نشده: '+(row.shift||'خالی'));
+  if(row.missingPersonnel)problems.push('نام پرسنل خالی');
   row.status=problems.length?problems.join('؛ '):'OK';
 }
 
