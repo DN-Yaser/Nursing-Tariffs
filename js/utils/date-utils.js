@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingDates={isoDate(value=new Date()){return value.toISOString().slice(0,10);}};})(window);

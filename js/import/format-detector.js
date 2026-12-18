@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingFormatDetector={detect(root,namespaceURI){if(namespaceURI==='urn:schemas-microsoft-com:office:spreadsheet'&&root==='Workbook')return 'SpreadsheetML';if(root==='DocumentElement')return 'DocumentElement/Export';return 'XML-unknown';}};})(window);

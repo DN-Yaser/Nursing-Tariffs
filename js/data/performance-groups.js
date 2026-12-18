@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingPerformanceGroups={care:[1,2,3,4,5,6].map(n=>({number:n,canonical:`گروه مراقبتی ${n}`,aliases:[`گروه مراقبتی ${n}`,`بیمار سطح ${n}`]}))};})(window);

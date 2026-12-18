@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingFileReader={async readText(file){return file.text();},async readBuffer(file){return file.arrayBuffer();}};})(window);

@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingDataNormalizer={normalizeRecord(r){const care=g.NursingAliases.canonicalizeCareGroup(r.performanceGroup);return {...r,performanceGroup:g.NursingAliases.canonicalizePerformance(r.performanceGroup),careGroup:care,shift:r.shift||'صبح'};}};})(window);

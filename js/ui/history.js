@@ -1,0 +1,1 @@
+/* History UI remains DOM-compatible with the original app.js implementation. */

@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingNumbers={parse:g.NursingText.numberValue};})(window);

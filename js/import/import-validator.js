@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingImportValidator={validate(r){const issues=[];if(!r.performanceGroup)issues.push('گروه عملکرد مفقود');if(r.quantity===null)issues.push('مقدار نامعتبر');if(!r.personnelName)issues.push('فاقد پرسنل');return issues;}};})(window);

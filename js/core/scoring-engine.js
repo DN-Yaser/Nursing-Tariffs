@@ -1,0 +1,1 @@
+(function(g){'use strict';function scoreFor(group,scores){const canonical=g.NursingAliases.canonicalizePerformance(group);const t=g.NursingText.normalizeText;const item=scores.find(x=>t(x.name)===t(canonical));return item&&g.NursingText.numberValue(item.score)!==null?g.NursingText.numberValue(item.score):null;}g.NursingScoringEngine={scoreFor};})(window);

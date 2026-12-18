@@ -1,0 +1,1 @@
+/* Dashboard rendering remains in app.js to preserve the 2.6.3 DOM contract. */

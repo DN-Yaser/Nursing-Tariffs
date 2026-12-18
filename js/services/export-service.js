@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingExportService={csvEscape(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}};})(window);

@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingNotifications={show(id,message,kind='status'){const el=document.getElementById(id);if(el){el.textContent=message;el.className=kind;}}};})(window);

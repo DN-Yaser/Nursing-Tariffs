@@ -1,0 +1,1 @@
+(function(g){'use strict';function calculate(record,scores,shiftFactor){const score=g.NursingScoringEngine.scoreFor(record.performanceGroup,scores);return {...record,score,shiftFactor,points:g.NursingCalculationRules.calculate(record.quantity,score,shiftFactor)};}g.NursingCalculator={calculate};})(window);

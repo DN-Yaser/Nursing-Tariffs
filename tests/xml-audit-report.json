@@ -1,0 +1,136 @@
+{
+  "projectVersion": "2.7.0",
+  "sourceVersion": "2.6.3",
+  "method": "Actual uploaded XML files inspected with namespace-aware XML parsing; row counts and field distributions computed from the extracted source bytes. JavaScript DOMParser browser execution was not available in this runtime.",
+  "files": [
+    {
+      "file": "1 (1).xml",
+      "root": "{urn:schemas-microsoft-com:office:spreadsheet}Workbook",
+      "namespace": "urn:schemas-microsoft-com:office:spreadsheet",
+      "xmlRowsIncludingHeader": 24141,
+      "dataRows": 24140,
+      "validKnownGroupAndNumeric": 22339,
+      "invalidByMissingGroupOrAmount": 1801,
+      "missingPersonnel": 172,
+      "missingQuantity": 0,
+      "missingGroupAfterFallback": 1801,
+      "unknownPerformanceTitleRows": 0,
+      "rowsWithExplicitShift": 0,
+      "rowsDefaultedToMorning": 24140,
+      "distinctPerformanceTitles": 17,
+      "distinctNonCarePerformanceTitles": 13,
+      "careGroupRows": {
+        "3": 5047,
+        "2": 139,
+        "6": 1472,
+        "4": 1050
+      },
+      "distinctCareGroups": 4,
+      "performanceTitleFrequency": {
+        "تعداد بيمار ترياژ شده": 8159,
+        "اسكراب": 2323,
+        "سركولار": 790,
+        "هوشبر": 834,
+        "ترياژ سطح 2": 543,
+        "ريكاوري / آماده سازي": 1331,
+        "خدمات درمانگاهي سرپايي درمانگاه و آماده سازي داروي شيمي درماني بستري و سرپايي": 322,
+        "ترياژ سطح 3": 304,
+        "ترياژ سطح 1": 12,
+        "تعداد خدمات سرپايي انواع پانسمان سوختگي،زخمهاي بستر،پاي ديابتي،ROP تزريق ماده فارماكولوژِك،اسكوپي خارح از اتاق عمل ،درمان اكسيژن پرفشار": 4,
+        "ترياژ سطح 4": 7,
+        "تعداد بيمار در اتاق عمل اورژانس /سرپايي": 1,
+        "تعداد اعزام و انتقال به ازاء هر يك ساعت": 1
+      },
+      "shiftFrequency": {}
+    },
+    {
+      "file": "01.XML",
+      "root": "DocumentElement",
+      "namespace": "",
+      "xmlRowsIncludingHeader": 21283,
+      "dataRows": 21282,
+      "validKnownGroupAndNumeric": 8910,
+      "invalidByMissingGroupOrAmount": 12372,
+      "missingPersonnel": 0,
+      "missingQuantity": 0,
+      "missingGroupAfterFallback": 12372,
+      "unknownPerformanceTitleRows": 0,
+      "rowsWithExplicitShift": 0,
+      "rowsDefaultedToMorning": 21282,
+      "distinctPerformanceTitles": 8,
+      "distinctNonCarePerformanceTitles": 5,
+      "careGroupRows": {
+        "3": 1479,
+        "5": 2299,
+        "4": 1971
+      },
+      "distinctCareGroups": 3,
+      "performanceTitleFrequency": {
+        "هوشبر": 1396,
+        "ترياژ سطح 2": 913,
+        "ترياژ سطح 3": 700,
+        "ترياژ سطح 4": 100,
+        "ترياژ سطح 1": 52
+      },
+      "shiftFrequency": {}
+    },
+    {
+      "file": "1405.06.XML",
+      "root": "DocumentElement",
+      "namespace": "",
+      "xmlRowsIncludingHeader": 49233,
+      "dataRows": 49232,
+      "validKnownGroupAndNumeric": 47822,
+      "invalidByMissingGroupOrAmount": 1410,
+      "missingPersonnel": 0,
+      "missingQuantity": 0,
+      "missingGroupAfterFallback": 1410,
+      "unknownPerformanceTitleRows": 0,
+      "rowsWithExplicitShift": 49232,
+      "rowsDefaultedToMorning": 0,
+      "distinctPerformanceTitles": 21,
+      "distinctNonCarePerformanceTitles": 16,
+      "careGroupRows": {
+        "4": 12602,
+        "6": 3899,
+        "5": 1709,
+        "3": 3987,
+        "2": 905
+      },
+      "distinctCareGroups": 5,
+      "performanceTitleFrequency": {
+        "تعداد بيمار ترياژ شده": 13426,
+        "خدمات درمانگاهي سرپايي درمانگاه و آماده سازي داروي شيمي درماني بستري و سرپايي": 250,
+        "ترياژ سطح 1": 139,
+        "ترياژ سطح 2": 2294,
+        "سركولار": 1095,
+        "هوشبر": 1006,
+        "تعداد اعزام و انتقال به ازاء هر يك ساعت": 117,
+        "ترياژ سطح 3": 766,
+        "ريكاوري / آماده سازي": 1303,
+        "اسكراب": 660,
+        "پرستار مراقب نوزاد(سزارين)": 32,
+        "تعداد قطع يا وصل همودياليز (جداگانه) و دياليز صفاقي": 3003,
+        "تعداد خدمات سرپايي انواع پانسمان سوختگي،زخمهاي بستر،پاي ديابتي،ROP تزريق ماده فارماكولوژِك،اسكوپي خارح از اتاق عمل ،درمان اكسيژن پرفشار": 412,
+        "تعداد جلسات شيمي درماني سرپايي و بستري": 110,
+        "ترياژ سطح 4": 79,
+        "تعداد اعزام و انتقال به ازاء هر يك ساعت اضافه": 28
+      },
+      "shiftFrequency": {
+        "صبح": 18814,
+        "شب": 15444,
+        "عصر": 14974
+      }
+    }
+  ],
+  "scoreComparison": {
+    "sourceScoreCount": 23,
+    "targetScoreCount": 23,
+    "exactNameAndValueMatch": true
+  },
+  "unitTests": "Node.js unit tests passed",
+  "runtimeLimitations": [
+    "The bundled browser XML DOMParser was not executed in a real browser during this build; the browser binary failed to start in this environment.",
+    "The legacy UI and orchestration remain primarily in js/app.js to avoid destabilizing the original interface; import/data/core logic is split into modules, but the UI split is scaffolding for incremental extraction."
+  ]
+}

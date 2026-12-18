@@ -1,0 +1,1 @@
+/* SpreadsheetML parsing is implemented in import/xml-parser.js with namespace-aware DOM traversal. */

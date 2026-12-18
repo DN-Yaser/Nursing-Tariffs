@@ -1,0 +1,1 @@
+(function(g){'use strict';g.NursingCalculationRules={calculate(quantity,score,shiftFactor){return quantity!==null&&score!==null&&shiftFactor!==null?quantity*score*shiftFactor:null;}};})(window);

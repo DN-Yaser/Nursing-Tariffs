@@ -1,0 +1,1 @@
+/* File selection and import orchestration remain in app.js; parsing is delegated. */
