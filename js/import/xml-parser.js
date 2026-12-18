@@ -3,17 +3,30 @@
 const NS='urn:schemas-microsoft-com:office:spreadsheet';
 const H=g.NursingText.headerKey, N=g.NursingText.normalizeText, num=g.NursingText.numberValue;
 const aliases={
- patient:['نامبیمار','ناميبمار','نام یبمار','نامبيمار','بیمار','بيمار'],
- visit:['شمارهمراجعه','شمارهویزیت','شمارهپرونده'],
- department:['بخش','بخشواحد','نامبخش'],
- title:['عنوانعملکرد','شرحعملکرد','عملکرد'],
- receipt:['قبضدرمانگاه','شمارهقبض'],
- personnel:['پرسنل','نامپرسنل','پرستار'],
- quantity:['مقداردقیقه','مقدار','تعداددقیقه','تعداد'],
  group:['گروهعملکرد','گروهعملیاتی'],
+ title:['عنوانعملکرد','شرحعملکرد'],
+ quantity:['مقداردقیقه','تعداددقیقه','مقدار','تعداد'],
  shift:['شیفت','نوعشیفت'],
+ department:['بخش','بخشواحد','نامبخش'],
+ receipt:['قبضدرمانگاه','شمارهقبض'],
+ visit:['شمارهمراجعه','شمارهویزیت','شمارهپرونده'],
+ personnel:['پرسنل','نامپرسنل','پرستار'],
+ patient:['نامبیمار','ناميبمار','نامیبمار','بیمار'],
  row:['ردیف','شمارہردیف','شمارهردیف']
 };
+// عبارت‌های عمومی که فقط در صورت نبود عنوان دقیق‌تر پذیرفته می‌شوند (جلوگیری از اشتباه گرفتن «گروه عملکرد» با «عنوان عملکرد»)
+const weakAliases={title:['عملکرد']};
+// نگاشت عنوان ستون‌ها: ابتدا تطبیق کامل، سپس شمول؛ هر ستون فقط یک بار و به ترتیب اولویت اختصاص می‌یابد
+function mapHeaders(headerRow){
+ const keys=headerRow.map(v=>H(v));const used=new Set(),map={};
+ const tryAssign=(k,pred)=>{const i=keys.findIndex((v,ix)=>v&&!used.has(ix)&&pred(v));if(i>=0){map[k]=i;used.add(i);return true;}return false;};
+ for(const k of Object.keys(aliases)){
+  const al=aliases[k].map(a=>H(a));
+  if(!tryAssign(k,v=>al.includes(v)))tryAssign(k,v=>al.some(a=>v.includes(a)));
+ }
+ for(const k of Object.keys(weakAliases)){if(map[k]===undefined){const al=weakAliases[k].map(a=>H(a));tryAssign(k,v=>al.includes(v));}}
+ return map;
+}
 function parseXml(xmlText, fileName='XML'){
  const doc=new DOMParser().parseFromString(xmlText,'application/xml');
  if(doc.getElementsByTagName('parsererror').length) throw new Error('ساختار XML نامعتبر است');
@@ -40,10 +53,10 @@ function parseXml(xmlText, fileName='XML'){
  }
  if(!rawRows.length)throw new Error('هیچ ردیفی در XML پیدا نشد');
  const first=rawRows[0]||[];
- const findHeader=(row,key)=>row.findIndex(v=>aliases[key].some(a=>H(v).includes(H(a))));
- const hasHeader=['quantity','group','title','patient','personnel'].some(k=>findHeader(first,k)>=0);
  let map={},start=0;
- if(hasHeader){for(const k of Object.keys(aliases)){const i=findHeader(first,k);if(i>=0)map[k]=i;}start=1;}
+ const headerMap=mapHeaders(first);
+ const hasHeader=headerMap.quantity!==undefined&&(headerMap.group!==undefined||headerMap.title!==undefined);
+ if(hasHeader){map=headerMap;start=1;}
  else {
   const tags=rawTags[0]||[];
   const semantic={};
@@ -62,9 +75,12 @@ function parseXml(xmlText, fileName='XML'){
   const r=rawRows[i]||[];
   if(!r.some(v=>String(v??'').trim()))continue;
   const title=get(r,'title'), rawGroup=get(r,'group'), group=rawGroup||title;
-  const q=get(r,'quantity'), shift=map.shift===undefined?'صبح':(get(r,'shift')||'صبح');
+  const q=get(r,'quantity'), rawShift=map.shift===undefined?'':get(r,'shift'), shift=rawShift||'صبح';
   if(!group&&!q)continue;
-  out.push({patientName:get(r,'patient'),visitNumber:get(r,'visit'),department:get(r,'department'),performanceTitle:title,receiptNumber:get(r,'receipt'),personnelName:get(r,'personnel'),quantity:num(q),performanceGroup:group,shift,sourceFormat:format,sourceRow:get(r,'row')||String(i+1),hasShiftColumn:map.shift!==undefined,rawRow:i+1});
+  out.push({patientName:get(r,'patient'),visitNumber:get(r,'visit'),department:get(r,'department'),performanceTitle:title,receiptNumber:get(r,'receipt'),personnelName:get(r,'personnel'),quantity:num(q),
+   performanceGroup:group,rawGroup,title,hasGroupColumn:map.group!==undefined,hasPersonnelColumn:map.personnel!==undefined,
+   shift,hasShiftColumn:map.shift!==undefined,shiftDefaulted:!rawShift,
+   sourceFormat:format,sourceRow:get(r,'row')||String(i+1),rawRow:i+1});
  }
  return {format,root:root.localName,namespace:root.namespaceURI||'',totalRows:rawRows.length,dataRows:out.length,records:out,columns:map};
 }
