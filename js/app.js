@@ -1003,8 +1003,14 @@ function renderReports(){
   const selected=sel.value;
   const selectedRows=selected==='__ALL__'?currentRows:currentRows.filter(r=>r.nurse===selected);
   const baseShown=selected==='__ALL__'?summaries:summaries.filter(x=>x.nurse===selected);
+  // گزینه‌های مرتب‌سازی بر اساس مبلغ فقط وقتی محاسبات مالی فعال است قابل استفاده‌اند
+  document.querySelectorAll('#summarySort option[data-fin]').forEach(o=>{o.hidden=!enableFinancial;o.disabled=!enableFinancial;});
+  if(!enableFinancial&&/^money/.test($('summarySort').value))$('summarySort').value='nameAsc';
   const sortMode=$('summarySort').value;
+  const nurseMoney=x=>(enableFinancial&&rialFactor>0)?Math.round(x.total*(nurseQualityScores.get(x.nurse)??defaultQuality)*rialFactor):0;
   const shown=[...baseShown].sort((a,b)=>{
+    if(sortMode==='moneyAsc')return nurseMoney(a)-nurseMoney(b)||a.nurse.localeCompare(b.nurse,'fa');
+    if(sortMode==='moneyDesc')return nurseMoney(b)-nurseMoney(a)||a.nurse.localeCompare(b.nurse,'fa');
     if(sortMode==='scoreAsc')return a.total-b.total||a.nurse.localeCompare(b.nurse,'fa');
     if(sortMode==='scoreDesc')return b.total-a.total||a.nurse.localeCompare(b.nurse,'fa');
     return a.nurse.localeCompare(b.nurse,'fa');
@@ -1061,7 +1067,9 @@ function renderReports(){
         tdMoney.textContent=calcMoney(newQ);
       });
       qInput.addEventListener('change',()=>{
-        renderStats(summaries,currentRows,selected,selectedRows);
+        // با تغییر ضریب کیفی، مبلغ تغییر می‌کند؛ اگر جدول بر اساس مبلغ مرتب شده باشد ترتیب باید دوباره محاسبه شود
+        if(/^money/.test($('summarySort').value))renderReports();
+        else renderStats(summaries,currentRows,selected,selectedRows);
       });
 
       tdQ.appendChild(qInput);
@@ -1186,6 +1194,9 @@ function renderDetail(currentRows,selected,nurseOrder){
   for(const n of byNurse.keys()){
     if(!orderedNurses.includes(n))orderedNurses.push(n);
   }
+  // ترتیب ردیف‌های هر پرسنل همیشه بر اساس حروف الفبای گروه/عنوان عملکرد (سپس بخش) است
+  const faSort=(a,b)=>String(a||'').localeCompare(String(b||''),'fa',{numeric:true});
+  for(const list of byNurse.values())list.sort((a,b)=>faSort(a.group,b.group)||faSort(a.department,b.department));
   const orderedItems=orderedNurses.flatMap(n=>byNurse.get(n));
   for(const x of orderedItems){
     const tr=document.createElement('tr');
@@ -1340,7 +1351,7 @@ $('exportDetail').addEventListener('click',()=>{
     x.count++;
     if(r.status!=='OK')x.status.push(r.status);
   }
-  downloadCsv('جزئیات_امتیاز_گروه_عملکرد.csv',[header,...[...map.values()].map(x=>[x.nurse,x.department,x.group,x.amount,x.score,effectiveFactor(x),x.points,x.count,[...new Set(x.status)].join('؛ ')||'OK'])]);
+  downloadCsv('جزئیات_امتیاز_گروه_عملکرد.csv',[header,...[...map.values()].sort((a,b)=>String(a.nurse).localeCompare(String(b.nurse),'fa')||String(a.group||'').localeCompare(String(b.group||''),'fa',{numeric:true})||String(a.department||'').localeCompare(String(b.department||''),'fa')).map(x=>[x.nurse,x.department,x.group,x.amount,x.score,effectiveFactor(x),x.points,x.count,[...new Set(x.status)].join('؛ ')||'OK'])]);
 });
 
 $('reset').addEventListener('click',()=>{
