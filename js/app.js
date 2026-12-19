@@ -352,8 +352,8 @@ function openNurseDetailModal(nurseName){
   
   const map=new Map();
   for(const r of rows){
-    const key=[r.department,r.group,r.shift].join('||');
-    if(!map.has(key))map.set(key,{department:r.department,group:r.group,shift:r.shift,amount:0,score:r.score,factor:r.factor,points:0,count:0});
+    const key=[r.department,r.group].join('||');
+    if(!map.has(key))map.set(key,{department:r.department,group:r.group,amount:0,score:r.score,factor:r.factor,points:0,count:0});
     const x=map.get(key);
     if(r.amount!==null)x.amount+=r.amount;
     x.count++;
@@ -363,7 +363,7 @@ function openNurseDetailModal(nurseName){
   tb.innerHTML='';
   for(const x of map.values()){
     const tr=document.createElement('tr');
-    [x.department||'—',x.group||'—',x.shift||'—',fmt(x.amount),fmt(x.score),fmt(x.factor),fmt(x.points),x.count].forEach(v=>makeCell(tr,v));
+    [x.department||'—',x.group||'—',fmt(x.amount),fmt(x.score),fmt(effectiveFactor(x)),fmt(x.points),x.count].forEach(v=>makeCell(tr,v));
     tb.appendChild(tr);
   }
   const warnings=rows.filter(r=>r.status!=='OK').length;
@@ -1094,6 +1094,11 @@ function renderReports(){
   renderIndirect();
 }
 
+// ضریب مؤثر شیفت پس از ادغام شیفت‌ها: نسبت امتیاز نهایی به (مقدار × امتیاز گروه)
+function effectiveFactor(x){
+  const base=(x.amount||0)*(x.score||0);
+  return base>0?x.points/base:x.factor;
+}
 function renderDetail(currentRows,selected,nurseOrder){
   const rows=selected==='__ALL__'?currentRows:currentRows.filter(r=>r.nurse===selected);
   $('groupSummaryTitle').textContent=selected==='__ALL__'?'آمار بخش‌ها / واحدها':'آمار واحدها ـ '+selected;
@@ -1156,13 +1161,13 @@ function renderDetail(currentRows,selected,nurseOrder){
   }
   $('groupSummaryEmpty').hidden=sortedDepts.length>0;
 
-  $('detailTitle').textContent=selected==='__ALL__'?'جزئیات گروه و شیفت پرسنل':'جزئیات گروه و شیفت '+selected;
+  $('detailTitle').textContent=selected==='__ALL__'?'جزئیات گروه عملکرد پرسنل':'جزئیات گروه عملکرد '+selected;
   const body=$('detailTable').querySelector('tbody');
   body.innerHTML='';
   const map=new Map();
   for(const r of rows){
-    const key=[r.nurse,r.department,r.group,r.shift].join('||');
-    if(!map.has(key))map.set(key,{nurse:r.nurse,department:r.department,group:r.group,shift:r.shift,amount:0,score:r.score,factor:r.factor,points:0,count:0});
+    const key=[r.nurse,r.department,r.group].join('||');
+    if(!map.has(key))map.set(key,{nurse:r.nurse,department:r.department,group:r.group,amount:0,score:r.score,factor:r.factor,points:0,count:0});
     const x=map.get(key);
     if(r.amount!==null)x.amount+=r.amount;
     x.count++;
@@ -1185,7 +1190,7 @@ function renderDetail(currentRows,selected,nurseOrder){
   for(const x of orderedItems){
     const tr=document.createElement('tr');
     if(excludedNurses.has(x.nurse))tr.className='print-skip';
-    [x.nurse||'—',x.department||'—',x.group||'—',x.shift||'—',fmt(x.amount),fmt(x.score),fmt(x.factor),fmt(x.points),x.count].forEach(v=>makeCell(tr,v));
+    [x.nurse||'—',x.department||'—',x.group||'—',fmt(x.amount),fmt(x.score),fmt(effectiveFactor(x)),fmt(x.points),x.count].forEach(v=>makeCell(tr,v));
     body.appendChild(tr);
   }
   $('detailEmpty').hidden=map.size>0;
@@ -1201,7 +1206,7 @@ const PRINT_TABLES=[
   {key:'stats',label:'آمار توصیفی عملکرد',section:'statsSection',allOnly:false,def:true},
   {key:'summary',label:'خلاصه امتیاز هر پرستار',section:'summarySection',allOnly:false,def:true},
   {key:'groups',label:'آمار بخش‌ها / واحدها',section:'groupSection',allOnly:false,def:true},
-  {key:'detail',label:'جزئیات گروه و شیفت',section:'detailSection',allOnly:false,def:false},
+  {key:'detail',label:'جزئیات گروه عملکرد',section:'detailSection',allOnly:false,def:false},
   {key:'indirect',label:'امتیاز کارکنان با عملکرد غیرمستقیم بخش',section:'deptIndirectSection',allOnly:false,def:true},
   {key:'hospital',label:'امتیاز مشاغل با عملکرد غیرمستقیم بیمارستانی (کل مرکز)',section:'hospitalIndirectSection',allOnly:true,def:true}
 ];
@@ -1324,18 +1329,18 @@ $('exportDetail').addEventListener('click',()=>{
   const selected=$('nurseSelect').value;
   let rows=getEffectiveRows();
   if(selected!=='__ALL__')rows=rows.filter(r=>r.nurse===selected);
-  const header=['نام پرستار','بخش','گروه عملکرد','شیفت','مجموع مقدار','امتیاز گروه','ضریب شیفت','امتیاز محاسبه‌شده','تعداد رکورد','وضعیت'];
+  const header=['نام پرستار','بخش','گروه عملکرد','مجموع مقدار','امتیاز گروه','ضریب مؤثر شیفت','امتیاز محاسبه‌شده','تعداد رکورد','وضعیت'];
   const map=new Map();
   for(const r of rows){
-    const key=[r.nurse,r.department,r.group,r.shift].join('||');
-    if(!map.has(key))map.set(key,{nurse:r.nurse,department:r.department,group:r.group,shift:r.shift,amount:0,score:r.score,factor:r.factor,points:0,count:0,status:[]});
+    const key=[r.nurse,r.department,r.group].join('||');
+    if(!map.has(key))map.set(key,{nurse:r.nurse,department:r.department,group:r.group,amount:0,score:r.score,factor:r.factor,points:0,count:0,status:[]});
     const x=map.get(key);
     if(r.amount!==null)x.amount+=r.amount;
     if(r.points!==null)x.points+=r.points;
     x.count++;
     if(r.status!=='OK')x.status.push(r.status);
   }
-  downloadCsv('جزئیات_امتیاز_گروه_و_شیفت.csv',[header,...[...map.values()].map(x=>[x.nurse,x.department,x.group,x.shift,x.amount,x.score,x.factor,x.points,x.count,[...new Set(x.status)].join('؛ ')||'OK'])]);
+  downloadCsv('جزئیات_امتیاز_گروه_عملکرد.csv',[header,...[...map.values()].map(x=>[x.nurse,x.department,x.group,x.amount,x.score,effectiveFactor(x),x.points,x.count,[...new Set(x.status)].join('؛ ')||'OK'])]);
 });
 
 $('reset').addEventListener('click',()=>{
