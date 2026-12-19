@@ -3,9 +3,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 
-// کلید نسخه 2.7.1؛ تنظیمات نسخه‌های قبلی از مسیر Migration بازیابی می‌شوند.
-const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_7_1:'+location.pathname;
+// کلید نسخه 2.7.4؛ تنظیمات نسخه‌های قبلی از مسیر Migration بازیابی می‌شوند.
+const SETTINGS_STORAGE_KEY='nursingPerformanceSettings_v2_7_4:'+location.pathname;
 const PREV_SETTINGS_KEYS=[
+  'nursingPerformanceSettings_v2_7_1:'+location.pathname,
   'nursingPerformanceSettings_v2_7_0:'+location.pathname,
   'nursingPerformanceSettings_v2_6_3:'+location.pathname,
   'nursingPerformanceSettings_v2_6_2:'+location.pathname,
@@ -1187,13 +1188,8 @@ function renderDetail(currentRows,selected,nurseOrder){
     if(!byNurse.has(x.nurse))byNurse.set(x.nurse,[]);
     byNurse.get(x.nurse).push(x);
   }
-  const orderedNurses=[];
-  for(const n of (nurseOrder||[])){
-    if(byNurse.has(n)&&!orderedNurses.includes(n))orderedNurses.push(n);
-  }
-  for(const n of byNurse.keys()){
-    if(!orderedNurses.includes(n))orderedNurses.push(n);
-  }
+  // ترتیب پرسنل در جزئیات همیشه الفبایی است و به مرتب‌سازی جدول خلاصه وابسته نیست
+  const orderedNurses=[...byNurse.keys()].sort((a,b)=>String(a).localeCompare(String(b),'fa'));
   // ترتیب ردیف‌های هر پرسنل همیشه بر اساس حروف الفبای گروه/عنوان عملکرد (سپس بخش) است
   const faSort=(a,b)=>String(a||'').localeCompare(String(b||''),'fa',{numeric:true});
   for(const list of byNurse.values())list.sort((a,b)=>faSort(a.group,b.group)||faSort(a.department,b.department));
